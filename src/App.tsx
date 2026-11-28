@@ -275,6 +275,7 @@ function App() {
       />
       <p style={{ fontSize: "2rem" }}>{Math.floor(fps)} fps</p>
       <p style={{ fontSize: "1rem" }}>Frame: {frameCount}</p>
+      <p style={{ fontSize: "1rem" }}>{CANVAS_WIDTH}x{CANVAS_HEIGHT}</p>
       <p style={{ fontSize: "1rem" }}>Particles: {particlesCount}</p>
       <p style={{ fontSize: "1rem" }}>Seed: {SEED}</p>
       {/* <p style={{ fontSize: "1rem" }}>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p> */}
