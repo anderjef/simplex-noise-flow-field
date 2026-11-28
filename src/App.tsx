@@ -5,9 +5,12 @@ import { createNoise3D } from 'simplex-noise';
 import Particle from './Particle.ts';
 import mulberry32, { SEED, seededRandom } from './mulberry32.ts';
 
+const CANVAS_WIDTH = Math.min(800, screen.availWidth);
+const CANVAS_HEIGHT = Math.min(800, screen.availHeight);
+// Number of particles determined by experimentation.
+const NUM_PARTICLES = CANVAS_WIDTH * CANVAS_HEIGHT / 40;
+
 function App() {
-  // Number of particles determined by experimentation.
-  const NUM_PARTICLES = 16000;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameCountRef = useRef(0);
   const lastFrameCountRef = useRef(0);
@@ -256,8 +259,8 @@ function App() {
   return (
     <>
       <canvas ref={canvasRef}
-        width={800}
-        height={800}
+        width={CANVAS_WIDTH}
+        height={CANVAS_HEIGHT}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       />
