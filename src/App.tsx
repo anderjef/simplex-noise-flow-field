@@ -9,8 +9,10 @@ const CANVAS_WIDTH = Math.min(800, screen.availWidth);
 const CANVAS_HEIGHT = Math.min(800, screen.availHeight);
 // Number of particles determined by experimentation.
 const NUM_PARTICLES = CANVAS_WIDTH * CANVAS_HEIGHT / 40;
+const COLOR_CAP = 16;
 
 function App() {
+  const [isDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameCountRef = useRef(0);
   const lastFrameCountRef = useRef(0);
@@ -18,15 +20,21 @@ function App() {
   const lastStatsUpdateRef = useRef<number>(null);
   const [frameCount, setFrameCount] = useState(0);
   const [fps, setFps] = useState(0);
-  const minAlphaRef = useRef(Number.MAX_SAFE_INTEGER);
-  const [minAlpha, setMinAlpha] = useState(Number.MAX_SAFE_INTEGER);
+  // const minAlphaRef = useRef(Number.MAX_SAFE_INTEGER);
+  // const [minAlpha, setMinAlpha] = useState(Number.MAX_SAFE_INTEGER);
   const particlesRef = useRef<Particle[]>([]);
   const [particlesCount, setParticlesCount] = useState(0);
   const requestRef = useRef<number>(null);
   const mouseCoords = useRef({ x: 0, y: 0, });
   const dimensions = useRef({ width: 0, height: 0, });
 
-  const randomColor = useMemo(() => (() => Math.floor(seededRandom() * 255 ** 3)), []);
+  const randomColorAboveFloor = useMemo(() => (() => {
+    const numShades = 255 - COLOR_CAP;
+    const randomNumber = Math.floor(seededRandom() * numShades ** 3);
+    return ((Math.floor(randomNumber / (numShades ** 2)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 2 +
+      ((Math.floor(randomNumber / (numShades ** 1)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 1 +
+      ((Math.floor(randomNumber / (numShades ** 0)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 0;
+  }), []);
 
   // Simplex-noise values.
   // One simplex noise per axis to circumvent limitations mapping the bounded line of noise values onto a circle of angles.
@@ -38,8 +46,10 @@ function App() {
   const delta = 0.005;
   // X and Y flow components' time delta determined by experimentation.
   const deltaT = delta / 2;
-  // Fade rate determined by experimentation.
-  const fadeRate = 2.5;
+
+  // Optimizing performance by moving CPU-to-GPU pixel readbacks off of the CPU entirely causes the fade rate to determine the floor of RGB values due to pixel-value rounding (where Math.round(color * (1 - fadeRate / 255)) === Math.round(color)).
+  // The fade rate is thus set to generate the longest particle tails that fade to a darkness that users are not expected not to really notice (experimentally determined to be RGB 0x0f0f0f) relative to complete black (RGB 0x000000).
+  const fadeRate = Math.ceil(255 * (1 - (COLOR_CAP - 0.5) / COLOR_CAP));
 
   const handleMouseLeave = () => {
     mouseCoords.current = {
@@ -87,7 +97,7 @@ function App() {
 
         // Poisson-disk distribution.
         // TODO: Alternatively color particles based on a new simplex-noise field or their Poisson-disk--distribution generation order.
-        actives.push(new Particle({ x: seededRandom() * canvas.width, y: seededRandom() * canvas.height, }, randomColor(), canvas.width, canvas.height, 0, 0, context));
+        actives.push(new Particle({ x: seededRandom() * canvas.width, y: seededRandom() * canvas.height, }, randomColorAboveFloor(), canvas.width, canvas.height, 0, 0, context));
         grid[Math.floor(actives[0].position.x / sideLength) + Math.floor(actives[0].position.y / sideLength) * columns] = actives[0];
         particlesRef.current.push(actives[0]);
         incrementParticlesCount();
@@ -135,7 +145,7 @@ function App() {
             }
             if (!tooClose) {
               if (!grid[currentGridIndex]) {
-                const newParticle = new Particle(position, randomColor(), canvas.width, canvas.height, 0, 0, context);
+                const newParticle = new Particle(position, randomColorAboveFloor(), canvas.width, canvas.height, 0, 0, context);
                 actives.push(newParticle);
                 grid[currentGridIndex] = newParticle;
                 particlesRef.current.push(newParticle);
@@ -206,25 +216,23 @@ function App() {
             particle.update(canvas.width, canvas.height, temperature, flowX, flowY, context);
           }
 
-          let alphaSum = 0;
-          const imgData = context.getImageData(0, 0, canvas.width, canvas.height);
-          const data = imgData.data;
-          for (let y = 0; y < canvas.height; y++) {
-            for (let x = 0; x < canvas.width; x++) {
-              const i = y * canvas.width + x;
-              if (data[i * 4 + 3] > 0) {
-                data[i * 4 + 3] -= fadeRate;
-              }
-              alphaSum += data[i * 4 + 3];
-            }
-          }
-          context.putImageData(imgData, 0, 0);
-          if (frameCountRef.current > Math.ceil(255 / fadeRate)) {
-            minAlphaRef.current = Math.min(minAlphaRef.current, alphaSum);
-            if (updateStats) {
-              setMinAlpha(() => Math.floor(minAlphaRef.current / (canvasRef.current!.width * canvasRef.current!.height)));
-            }
-          }
+          context.fillStyle = `#000000${fadeRate.toString(16).padStart(2, '0')}`;
+          context.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Test-mode check of approximate particle convergence.
+          // let alphaSum = 0;
+          // const imgData = context.getImageData(0, 0, canvas.width, canvas.height);
+          // const data = imgData.data;
+          // for (let i = 0; i < data.length; i += 4) {
+          //   alphaSum += data[i + 3];
+          // }
+          // context.putImageData(imgData, 0, 0);
+          // if (frameCountRef.current > Math.ceil(255 / fadeRate)) {
+          //   minAlphaRef.current = Math.min(minAlphaRef.current, alphaSum);
+          //   if (updateStats) {
+          //     setMinAlpha(() => Math.floor(minAlphaRef.current / (canvasRef.current!.width * canvasRef.current!.height)));
+          //   }
+          // }
 
           lastFrameEndRef.current = performance.now();
           requestRef.current = requestAnimationFrame(render);
@@ -238,7 +246,7 @@ function App() {
         cancelAnimationFrame(requestRef.current)
       }
     };
-  }, [randomColor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT]);
+  }, [randomColorAboveFloor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT]);
 
   useLayoutEffect(() => {
     if (!canvasRef.current) {
@@ -263,12 +271,13 @@ function App() {
         height={CANVAS_HEIGHT}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
+        style={{ backgroundColor: (!isDark ? '#000000' : `#${COLOR_CAP.toString(16).padStart(2, '0')}${COLOR_CAP.toString(16).padStart(2, '0')}${COLOR_CAP.toString(16).padStart(2, '0')}`), }}
       />
       <p style={{ fontSize: "2rem" }}>{Math.floor(fps)} fps</p>
       <p style={{ fontSize: "1rem" }}>Frame: {frameCount}</p>
       <p style={{ fontSize: "1rem" }}>Particles: {particlesCount}</p>
-      <p style={{ fontSize: "1rem" }}>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p>
       <p style={{ fontSize: "1rem" }}>Seed: {SEED}</p>
+      {/* <p style={{ fontSize: "1rem" }}>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p> */}
     </>
   )
 }
