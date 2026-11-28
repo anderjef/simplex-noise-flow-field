@@ -18,6 +18,7 @@ function App() {
   const minAlphaRef = useRef(Number.MAX_SAFE_INTEGER);
   const [minAlpha, setMinAlpha] = useState(Number.MAX_SAFE_INTEGER);
   const particlesRef = useRef<Particle[]>([]);
+  const [particlesCount, setParticlesCount] = useState(0);
   const requestRef = useRef<number>(null);
   const mouseCoords = useRef({ x: 0, y: 0, });
   const dimensions = useRef({ width: 0, height: 0, });
@@ -52,6 +53,10 @@ function App() {
     };
   };
 
+  const incrementParticlesCount = () => {
+    setParticlesCount(previousParticlesCount => previousParticlesCount + 1);
+  }
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas) {
@@ -60,6 +65,7 @@ function App() {
 
         // React's <StrictMode> runs effects multiple times in development, so ensure the particles list is cleared.
         particlesRef.current = [];
+        setParticlesCount(() => 0);
 
         // Poisson-disk distribution values.
         // The radius is chosen as the maximal value for which all of the particles can fit in the canvas, working backward from a target grid length of NUM_PARTICLES.
@@ -81,6 +87,7 @@ function App() {
         actives.push(new Particle({ x: seededRandom() * canvas.width, y: seededRandom() * canvas.height, }, randomColor(), canvas.width, canvas.height, 0, 0, context));
         grid[Math.floor(actives[0].position.x / sideLength) + Math.floor(actives[0].position.y / sideLength) * columns] = actives[0];
         particlesRef.current.push(actives[0]);
+        incrementParticlesCount();
         while (actives.length && particlesRef.current.length < NUM_PARTICLES) {
           const activesIndex = Math.floor(seededRandom() * actives.length);
           const active = actives[activesIndex];
@@ -129,6 +136,7 @@ function App() {
                 actives.push(newParticle);
                 grid[currentGridIndex] = newParticle;
                 particlesRef.current.push(newParticle);
+                incrementParticlesCount();
                 found = true;
                 if (particlesRef.current.length === NUM_PARTICLES) {
                   break;
@@ -255,7 +263,7 @@ function App() {
       />
       <p style={{ fontSize: "2rem" }}>{Math.floor(fps)} fps</p>
       <p style={{ fontSize: "1rem" }}>Frame: {frameCount}</p>
-      <p style={{ fontSize: "1rem" }}>Particles: {NUM_PARTICLES}</p>
+      <p style={{ fontSize: "1rem" }}>Particles: {particlesCount}</p>
       <p style={{ fontSize: "1rem" }}>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p>
       <p style={{ fontSize: "1rem" }}>Seed: {SEED}</p>
     </>
