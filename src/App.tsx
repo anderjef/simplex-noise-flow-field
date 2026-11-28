@@ -26,7 +26,7 @@ function App() {
   const mouseCoords = useRef({ x: 0, y: 0, });
   const dimensions = useRef({ width: 0, height: 0, });
 
-  const randomColor = useMemo(() => (() => `rgb(${Math.floor(seededRandom() * 255)}, ${Math.floor(seededRandom() * 255)}, ${Math.floor(seededRandom() * 255)})`), []);
+  const randomColor = useMemo(() => (() => Math.floor(seededRandom() * 255 ** 3)), []);
 
   // Simplex-noise values.
   // One simplex noise per axis to circumvent limitations mapping the bounded line of noise values onto a circle of angles.

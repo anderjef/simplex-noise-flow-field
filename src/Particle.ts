@@ -9,12 +9,12 @@ class Particle {
     private previousPosition: { x: number, y: number, };
     private color: string;
 
-    constructor(position: { x: number, y: number, }, color: string, width: number, height: number, flowX: number, flowY: number, context: CanvasRenderingContext2D) {
+    constructor(position: { x: number, y: number, }, color: number, width: number, height: number, flowX: number, flowY: number, context: CanvasRenderingContext2D) {
         this.position = position;
         this.velocity = { x: 0, y: 0, };
         // Setting the previous position here is redundant (also set in update function) to avoid lint errors.
         this.previousPosition = { ...this.position };
-        this.color = color;
+        this.color = '#' + color.toString(16).padStart(6, '0');
         this.update(width, height, this.temperature, flowX, flowY, context);
     }
 
