@@ -34,7 +34,7 @@ function App() {
     return ((Math.floor(randomNumber / (numShades ** 2)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 2 +
       ((Math.floor(randomNumber / (numShades ** 1)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 1 +
       ((Math.floor(randomNumber / (numShades ** 0)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 0;
-  }), []);
+  }), [isDark]);
 
   // Simplex-noise values.
   // One simplex noise per axis to circumvent limitations mapping the bounded line of noise values onto a circle of angles.
@@ -246,7 +246,7 @@ function App() {
         cancelAnimationFrame(requestRef.current)
       }
     };
-  }, [randomColorAboveFloor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT]);
+  }, [randomColorAboveFloor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT, fadeRate]);
 
   useLayoutEffect(() => {
     if (!canvasRef.current) {
