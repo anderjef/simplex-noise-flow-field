@@ -66,6 +66,10 @@ function App() {
     };
   };
 
+  const colorChannelToHex = (colorChannelValue: number) => {
+    return colorChannelValue.toString().padStart(2, '0');
+  }
+
   const incrementParticlesCount = () => {
     setParticlesCount(previousParticlesCount => previousParticlesCount + 1);
   }
@@ -75,6 +79,8 @@ function App() {
     if (canvas) {
       const context = canvas.getContext("2d");
       if (context) {
+        context.fillStyle = !isDark ? `#${colorChannelToHex((255 - COLOR_CAP))}${colorChannelToHex((255 - COLOR_CAP))}${colorChannelToHex((255 - COLOR_CAP))}` : `#${colorChannelToHex(COLOR_CAP)}${colorChannelToHex(COLOR_CAP)}${colorChannelToHex(COLOR_CAP)}`;
+        context.fillRect(0, 0, canvas.width, canvas.height);
 
         // React's <StrictMode> runs effects multiple times in development, so ensure the particles list is cleared.
         particlesRef.current = [];
@@ -216,7 +222,7 @@ function App() {
             particle.update(canvas.width, canvas.height, temperature, flowX, flowY, context);
           }
 
-          context.fillStyle = `#000000${fadeRate.toString(16).padStart(2, '0')}`;
+          context.fillStyle = `#${!isDark ? 'ffffff' : '000000'}${colorChannelToHex(fadeRate)}`;
           context.fillRect(0, 0, canvas.width, canvas.height);
 
           // Test-mode check of approximate particle convergence.
@@ -246,7 +252,7 @@ function App() {
         cancelAnimationFrame(requestRef.current)
       }
     };
-  }, [randomColorAboveFloor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT, fadeRate]);
+  }, [isDark, randomColorAboveFloor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT, fadeRate]);
 
   useLayoutEffect(() => {
     if (!canvasRef.current) {
@@ -271,7 +277,6 @@ function App() {
         height={CANVAS_HEIGHT}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        style={{ backgroundColor: (!isDark ? '#000000' : `#${COLOR_CAP.toString(16).padStart(2, '0')}${COLOR_CAP.toString(16).padStart(2, '0')}${COLOR_CAP.toString(16).padStart(2, '0')}`), }}
       />
       <p style={{ fontSize: "2rem" }}>{Math.floor(fps)} fps</p>
       <p style={{ fontSize: "1rem" }}>Frame: {frameCount}</p>
