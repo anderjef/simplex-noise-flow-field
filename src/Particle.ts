@@ -1,6 +1,5 @@
-import { seededRandom } from "./mulberry32";
-
 class Particle {
+    public static randomNumberCallback: () => number;
     private temperature = 0;
     private maxVelocity = 0;
     private flowStrength = 0;
@@ -25,7 +24,7 @@ class Particle {
         // Base and range of max velocity was determined by experimentation.
         this.maxVelocity = 1 + this.temperature;
         // Base, range, and max-velocity relation of flow strength determined by experimentation.
-        this.flowStrength = seededRandom() * 0.08 * this.maxVelocity / 3 + 0.08 * this.maxVelocity * 2 / 3;
+        this.flowStrength = Particle.randomNumberCallback() * 0.08 * this.maxVelocity / 3 + 0.08 * this.maxVelocity * 2 / 3;
 
         this.velocity.x = this.velocity.x + flowX * this.flowStrength;
         this.velocity.y = this.velocity.y + flowY * this.flowStrength;

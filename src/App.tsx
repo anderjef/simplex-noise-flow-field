@@ -3,7 +3,9 @@ import './App.css'
 // External simplex-noise dependency instead of internal/custom implementation due to ultimately wanting to convert to spherical geometry.
 import { createNoise3D } from 'simplex-noise';
 import Particle from './Particle.ts';
-import mulberry32, { SEED, seededRandom } from './mulberry32.ts';
+import mulberry32 from './mulberry32.ts';
+import { useSearchParams } from 'react-router-dom';
+import { CopyButton } from './CopyButton.tsx';
 
 const CANVAS_WIDTH = Math.min(800, screen.availWidth);
 const CANVAS_HEIGHT = Math.min(800, screen.availHeight);
@@ -28,20 +30,25 @@ function App() {
   const mouseCoords = useRef({ x: 0, y: 0, });
   const dimensions = useRef({ width: 0, height: 0, });
 
+  const [searchParams] = useSearchParams();
+  const URI_SEED = Number.parseInt(searchParams.get('seed') || '');
+  const [SEED] = useState(() => Number.isNaN(URI_SEED) ? Math.round(Math.random() * (2 ** 32 - 1)) : URI_SEED);
+  const seededRandom = mulberry32(SEED);
+
   const randomColorAboveFloor = useMemo(() => (() => {
     const numShades = 255 - COLOR_CAP;
     const randomNumber = Math.floor(seededRandom() * numShades ** 3);
     return ((Math.floor(randomNumber / (numShades ** 2)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 2 +
       ((Math.floor(randomNumber / (numShades ** 1)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 1 +
       ((Math.floor(randomNumber / (numShades ** 0)) % (numShades + 1)) + (isDark ? COLOR_CAP : 0)) * 256 ** 0;
-  }), [isDark]);
+  }), [isDark, seededRandom]);
 
   // Simplex-noise values.
   // One simplex noise per axis to circumvent limitations mapping the bounded line of noise values onto a circle of angles.
   // TODO: Resolve "flow shock" and "temperature shock" when particles cross canvas boundaries by converting to spherical geometry.
-  const simplexNoiseX = useMemo(() => createNoise3D(mulberry32(Math.round(seededRandom() * (2 ** 32 - 1)))), []);
-  const simplexNoiseY = useMemo(() => createNoise3D(mulberry32(Math.round(seededRandom() * (2 ** 32 - 1)))), []);
-  const simplexNoiseTemperature = useMemo(() => createNoise3D(mulberry32(Math.round(seededRandom() * (2 ** 32 - 1)))), []);
+  const simplexNoiseX = useMemo(() => createNoise3D(mulberry32(Math.round(seededRandom() * (2 ** 32 - 1)))), [seededRandom]);
+  const simplexNoiseY = useMemo(() => createNoise3D(mulberry32(Math.round(seededRandom() * (2 ** 32 - 1)))), [seededRandom]);
+  const simplexNoiseTemperature = useMemo(() => createNoise3D(mulberry32(Math.round(seededRandom() * (2 ** 32 - 1)))), [seededRandom]);
   // X and Y flow components' x and y delta determined by experimentation.
   const delta = 0.005;
   // X and Y flow components' time delta determined by experimentation.
@@ -97,6 +104,7 @@ function App() {
         const rows = Math.ceil(canvas.height / sideLength);
         // Two dimensions.
         const radius = sideLength * Math.sqrt(2);
+        Particle.randomNumberCallback = seededRandom;
         const grid = new Array<Particle | null>(columns * rows).fill(null);
         const numSampleAttempts = 30;
         const actives: Particle[] = [];
@@ -252,7 +260,7 @@ function App() {
         cancelAnimationFrame(requestRef.current)
       }
     };
-  }, [isDark, randomColorAboveFloor, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT, fadeRate]);
+  }, [isDark, randomColorAboveFloor, seededRandom, simplexNoiseX, simplexNoiseY, simplexNoiseTemperature, deltaT, fadeRate]);
 
   useLayoutEffect(() => {
     if (!canvasRef.current) {
@@ -278,12 +286,12 @@ function App() {
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
       />
-      <p style={{ fontSize: "2rem" }}>{Math.floor(fps)} fps</p>
-      <p style={{ fontSize: "1rem" }}>Frame: {frameCount}</p>
-      <p style={{ fontSize: "1rem" }}>{CANVAS_WIDTH}x{CANVAS_HEIGHT}</p>
-      <p style={{ fontSize: "1rem" }}>Particles: {particlesCount}</p>
-      <p style={{ fontSize: "1rem" }}>Seed: {SEED}</p>
-      {/* <p style={{ fontSize: "1rem" }}>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p> */}
+      <p>{Math.floor(fps)} fps</p>
+      <p>Frame: {frameCount}</p>
+      <p>{CANVAS_WIDTH}x{CANVAS_HEIGHT}</p>
+      <p>Particles: {particlesCount}</p>
+      <p style={{ fontSize: "1rem" }}>Seed: {SEED} <CopyButton buttonText={'\u{1F4CB}'} copiedText={'\u2713'} style={{ minWidth: 35, }} textToCopy={`${window.location.origin}${window.location.pathname}?seed=${SEED}${window.location.hash}`} title={'Copy link to this seed.'} /></p>
+      {/* <p>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p> */}
     </>
   )
 }
