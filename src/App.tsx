@@ -290,7 +290,7 @@ function App() {
       <p>Frame: {frameCount}</p>
       <p>{CANVAS_WIDTH}x{CANVAS_HEIGHT}</p>
       <p>Particles: {particlesCount}</p>
-      <p style={{ fontSize: "1rem" }}>Seed: {SEED} <CopyButton buttonText={'\u{1F4CB}'} copiedText={'\u2713'} style={{ minWidth: 35, }} textToCopy={`${window.location.origin}${window.location.pathname}?seed=${SEED}${window.location.hash}`} title={'Copy link to this seed.'} /></p>
+      <p>Seed: {SEED} <CopyButton buttonText={'\u{1F4CB}'} copiedText={'\u2713'} style={{ minWidth: 35, }} textToCopy={`${window.location.origin}${window.location.pathname}?seed=${SEED}${window.location.hash}`} title={'Copy link to this seed.'} /></p>
       {/* <p>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p> */}
     </>
   )
