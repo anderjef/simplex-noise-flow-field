@@ -4,7 +4,8 @@
   --bg: #fff;
   --border: #e5e4e7;
 
-  font: 18px/145%;
+  font-size: 18px;
+  line-height: 145%;
   letter-spacing: 0.18px;
   color-scheme: light dark;
   color: var(--text);
