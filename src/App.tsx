@@ -280,6 +280,7 @@ function App() {
 
   return (
     <>
+      <h1>Simplex-Noise Flow Field</h1>
       <canvas ref={canvasRef}
         width={CANVAS_WIDTH}
         height={CANVAS_HEIGHT}
