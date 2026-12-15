@@ -26,6 +26,8 @@ function App() {
   // const [minAlpha, setMinAlpha] = useState(Number.MAX_SAFE_INTEGER);
   const particlesRef = useRef<Particle[]>([]);
   const [particlesCount, setParticlesCount] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
   const requestRef = useRef<number>(null);
   const mouseCoords = useRef({ x: 0, y: 0, });
   const dimensions = useRef({ width: 0, height: 0, });
@@ -80,6 +82,27 @@ function App() {
   const incrementParticlesCount = () => {
     setParticlesCount(previousParticlesCount => previousParticlesCount + 1);
   }
+
+  const togglePause = () => {
+    pausedRef.current = !pausedRef.current;
+    setPaused(pausedRef.current);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      switch (event.key) {
+        case ' ':
+          event.preventDefault();
+          togglePause();
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -182,73 +205,75 @@ function App() {
         lastFrameEndRef.current = renderStart;
 
         const render = async () => {
-          const frameStart = performance.now();
-          frameCountRef.current += 1;
-          // Update stats at most once per second.
-          const updateStats = frameStart - lastStatsUpdateRef.current! >= 1000;
-          if (updateStats) {
-            setFrameCount(frameCountRef.current);
-            setFps((frameCountRef.current - lastFrameCountRef.current) / ((lastFrameEndRef.current! - lastStatsUpdateRef.current!) / 1000));
-            lastFrameCountRef.current = frameCountRef.current;
-            lastStatsUpdateRef.current = frameStart;
+          if (!pausedRef.current) {
+            const frameStart = performance.now();
+            frameCountRef.current += 1;
+            // Update stats at most once per second.
+            const updateStats = frameStart - lastStatsUpdateRef.current! >= 1000;
+            if (updateStats) {
+              setFrameCount(frameCountRef.current);
+              setFps((frameCountRef.current - lastFrameCountRef.current) / ((lastFrameEndRef.current! - lastStatsUpdateRef.current!) / 1000));
+              lastFrameCountRef.current = frameCountRef.current;
+              lastStatsUpdateRef.current = frameStart;
+            }
+
+            // Debug-like coloring of canvas to indicate flow direction, where red indicates flow at 30 degrees, blue indicates flow at 150 degrees, and green indicates flow at 270 degrees.
+            // const imgData = context.getImageData(0, 0, canvas.width, canvas.height);
+            // const data = imgData.data;
+            // for (let y = 0; y < canvas.height; y++) {
+            //   for (let x = 0; x < canvas.width; x++) {
+            //     const i = y * canvas.width + x;
+            //     const angleX = Math.PI / 2 * (simplexNoiseX(x * delta, y * delta, frameCountRef.current * deltaT) + 1);
+            //     const angleY = Math.PI / 2 * simplexNoiseY(x * delta, y * delta, frameCountRef.current * deltaT);
+            //     const flowX = Math.cos(angleX);
+            //     // Negative because canvas y-direction is inverted from mathematical convention.
+            //     const flowY = -Math.sin(angleY);
+            //     const angle = Math.atan2(flowY, flowX);
+            //     // Red indicates flow at at 30 degrees.
+            //     data[i * 4 + 0] = (Math.PI * 3 / 2 < angle ? (1 - Math.abs((angle - Math.PI * 2) - Math.PI * 1 / 6) / (Math.PI * 2 / 3)) : (angle < Math.PI * 2 / 3 ? (1 - Math.abs(angle - Math.PI * 1 / 6) / (Math.PI * 2 / 3)) : 0)) * 255;
+            //     // Green indicates flow at at 270 degrees.
+            //     data[i * 4 + 1] = (angle < Math.PI * 1 / 3 ? (1 - Math.abs((angle + Math.PI * 2) - Math.PI * 3 / 2) / (Math.PI * 2 / 3)) : (Math.PI * 5 / 6 < angle ? (1 - Math.abs(angle - Math.PI * 3 / 2) / (Math.PI * 2 / 3)) : 0)) * 255;
+            //     // Blue indicates flow at at 150 degrees.
+            //     data[i * 4 + 2] = (Math.PI * 1 / 6 < angle && angle < Math.PI * 3 / 2 ? (1 - Math.abs(angle - Math.PI * 5 / 6) / (Math.PI * 2 / 3)) : 0) * 255;
+            //     data[i * 4 + 3] = 255;
+            //   }
+            // }
+            // context.putImageData(imgData, 0, 0);
+
+            for (let i = 0; i < particlesRef.current.length; i++) {
+              const particle = particlesRef.current[i];
+              const angleX = Math.PI / 2 * (simplexNoiseX(particle.position.x * delta, particle.position.y * delta, frameCountRef.current * deltaT) + 1);
+              // Y coordinate (and not additionally the X coordinate) in simplexNoiseY is offset slightly from simplexNoiseX to avoid shared zero points (points at startup that consistently push, pull, or swirl particles initially across runs) between the independent simplex fields.
+              // Any of the simplexNoiseX.x, simplexNoiseY.x, simplexNoiseY.x, or simplexNoiseY.y coordinates could have been offset, but simplexNoiseY.y was thought to be the least impacting on readability.
+              const angleY = Math.PI / 2 * simplexNoiseY(particle.position.x * delta, particle.position.y * delta + 1, frameCountRef.current * deltaT);
+              const flowX = Math.cos(angleX);
+              const flowY = Math.sin(angleY);
+              // Temperature range of particles determined by experimentation.
+              // Particle temperatures are offset from each other within the temperature field by an amount large enough to keep particle temperatures independent without generating a separate noise field for each.
+              const temperature = 1.5 * (simplexNoiseTemperature(i * canvas.width * canvas.height + particle.position.x * delta, i * canvas.width * canvas.height + particle.position.y * delta, frameCountRef.current * deltaT) + 1);
+              particle.update(canvas.width, canvas.height, temperature, flowX, flowY, context);
+            }
+
+            context.fillStyle = `#${!isDark ? 'ffffff' : '000000'}${colorChannelToHex(fadeRate)}`;
+            context.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Test-mode check of approximate particle convergence.
+            // let alphaSum = 0;
+            // const imgData = context.getImageData(0, 0, canvas.width, canvas.height);
+            // const data = imgData.data;
+            // for (let i = 0; i < data.length; i += 4) {
+            //   alphaSum += data[i + 3];
+            // }
+            // context.putImageData(imgData, 0, 0);
+            // if (frameCountRef.current > Math.ceil(255 / fadeRate)) {
+            //   minAlphaRef.current = Math.min(minAlphaRef.current, alphaSum);
+            //   if (updateStats) {
+            //     setMinAlpha(() => Math.floor(minAlphaRef.current / (canvasRef.current!.width * canvasRef.current!.height)));
+            //   }
+            // }
+
+            lastFrameEndRef.current = performance.now();
           }
-
-          // Debug-like coloring of canvas to indicate flow direction, where red indicates flow at 30 degrees, blue indicates flow at 150 degrees, and green indicates flow at 270 degrees.
-          // const imgData = context.getImageData(0, 0, canvas.width, canvas.height);
-          // const data = imgData.data;
-          // for (let y = 0; y < canvas.height; y++) {
-          //   for (let x = 0; x < canvas.width; x++) {
-          //     const i = y * canvas.width + x;
-          //     const angleX = Math.PI / 2 * (simplexNoiseX(x * delta, y * delta, frameCountRef.current * deltaT) + 1);
-          //     const angleY = Math.PI / 2 * simplexNoiseY(x * delta, y * delta, frameCountRef.current * deltaT);
-          //     const flowX = Math.cos(angleX);
-          //     // Negative because canvas y-direction is inverted from mathematical convention.
-          //     const flowY = -Math.sin(angleY);
-          //     const angle = Math.atan2(flowY, flowX);
-          //     // Red indicates flow at at 30 degrees.
-          //     data[i * 4 + 0] = (Math.PI * 3 / 2 < angle ? (1 - Math.abs((angle - Math.PI * 2) - Math.PI * 1 / 6) / (Math.PI * 2 / 3)) : (angle < Math.PI * 2 / 3 ? (1 - Math.abs(angle - Math.PI * 1 / 6) / (Math.PI * 2 / 3)) : 0)) * 255;
-          //     // Green indicates flow at at 270 degrees.
-          //     data[i * 4 + 1] = (angle < Math.PI * 1 / 3 ? (1 - Math.abs((angle + Math.PI * 2) - Math.PI * 3 / 2) / (Math.PI * 2 / 3)) : (Math.PI * 5 / 6 < angle ? (1 - Math.abs(angle - Math.PI * 3 / 2) / (Math.PI * 2 / 3)) : 0)) * 255;
-          //     // Blue indicates flow at at 150 degrees.
-          //     data[i * 4 + 2] = (Math.PI * 1 / 6 < angle && angle < Math.PI * 3 / 2 ? (1 - Math.abs(angle - Math.PI * 5 / 6) / (Math.PI * 2 / 3)) : 0) * 255;
-          //     data[i * 4 + 3] = 255;
-          //   }
-          // }
-          // context.putImageData(imgData, 0, 0);
-
-          for (let i = 0; i < particlesRef.current.length; i++) {
-            const particle = particlesRef.current[i];
-            const angleX = Math.PI / 2 * (simplexNoiseX(particle.position.x * delta, particle.position.y * delta, frameCountRef.current * deltaT) + 1);
-            // Y coordinate (and not additionally the X coordinate) in simplexNoiseY is offset slightly from simplexNoiseX to avoid shared zero points (points at startup that consistently push, pull, or swirl particles initially across runs) between the independent simplex fields.
-            // Any of the simplexNoiseX.x, simplexNoiseY.x, simplexNoiseY.x, or simplexNoiseY.y coordinates could have been offset, but simplexNoiseY.y was thought to be the least impacting on readability.
-            const angleY = Math.PI / 2 * simplexNoiseY(particle.position.x * delta, particle.position.y * delta + 1, frameCountRef.current * deltaT);
-            const flowX = Math.cos(angleX);
-            const flowY = Math.sin(angleY);
-            // Temperature range of particles determined by experimentation.
-            // Particle temperatures are offset from each other within the temperature field by an amount large enough to keep particle temperatures independent without generating a separate noise field for each.
-            const temperature = 1.5 * (simplexNoiseTemperature(i * canvas.width * canvas.height + particle.position.x * delta, i * canvas.width * canvas.height + particle.position.y * delta, frameCountRef.current * deltaT) + 1);
-            particle.update(canvas.width, canvas.height, temperature, flowX, flowY, context);
-          }
-
-          context.fillStyle = `#${!isDark ? 'ffffff' : '000000'}${colorChannelToHex(fadeRate)}`;
-          context.fillRect(0, 0, canvas.width, canvas.height);
-
-          // Test-mode check of approximate particle convergence.
-          // let alphaSum = 0;
-          // const imgData = context.getImageData(0, 0, canvas.width, canvas.height);
-          // const data = imgData.data;
-          // for (let i = 0; i < data.length; i += 4) {
-          //   alphaSum += data[i + 3];
-          // }
-          // context.putImageData(imgData, 0, 0);
-          // if (frameCountRef.current > Math.ceil(255 / fadeRate)) {
-          //   minAlphaRef.current = Math.min(minAlphaRef.current, alphaSum);
-          //   if (updateStats) {
-          //     setMinAlpha(() => Math.floor(minAlphaRef.current / (canvasRef.current!.width * canvasRef.current!.height)));
-          //   }
-          // }
-
-          lastFrameEndRef.current = performance.now();
           requestRef.current = requestAnimationFrame(render);
         };
 
@@ -291,6 +316,7 @@ function App() {
       <p>Frame: {frameCount}</p>
       <p>{CANVAS_WIDTH}x{CANVAS_HEIGHT}</p>
       <p>Particles: {particlesCount}</p>
+      <button onClick={togglePause} style={{ alignSelf: "center", width: 35, }}>{paused ? '\u23F5' : '\u23F8'}</button>
       <p>Seed: {SEED} <CopyButton buttonText={'\u{1F4CB}'} copiedText={'\u2713'} style={{ minWidth: 35, }} textToCopy={`${window.location.origin}${window.location.pathname}?seed=${SEED}${window.location.hash}`} title={'Copy link to this seed.'} /></p>
       {/* <p>Min alpha: {minAlpha === Number.MAX_SAFE_INTEGER ? "-" : minAlpha} / pixel</p> */}
     </>
